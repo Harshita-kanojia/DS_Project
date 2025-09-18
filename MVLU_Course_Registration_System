@@ -1,0 +1,734 @@
+import tkinter as tk
+from tkinter import ttk, messagebox, scrolledtext
+import sys
+
+class Node:
+    def __init__(self, data):
+        self.data = data
+        self.next = None
+        self.left = None
+        self.right = None
+
+class LinkedList:
+    def __init__(self):
+        self.head = None
+    
+    def append(self, data):
+        new_node = Node(data)
+        if not self.head:
+            self.head = new_node
+            return
+        current = self.head
+        while current.next:
+            current = current.next
+        current.next = new_node
+    
+    def remove(self, data):
+        if not self.head:
+            return False
+        
+        if self.head.data == data:
+            self.head = self.head.next
+            return True
+        
+        current = self.head
+        while current.next:
+            if current.next.data == data:
+                current.next = current.next.next
+                return True
+            current = current.next
+        
+        return False
+    
+    def display(self):
+        students = []
+        current = self.head
+        while current:
+            students.append(current.data)
+            current = current.next
+        return students
+    
+    def contains(self, data):
+        current = self.head
+        while current:
+            if current.data == data:
+                return True
+            current = current.next
+        return False
+
+class Stack:
+    def __init__(self):
+        self.items = []
+    
+    def push(self, item):
+        self.items.append(item)
+    
+    def pop(self):
+        if not self.is_empty():
+            return self.items.pop()
+        return None
+    
+    def is_empty(self):
+        return len(self.items) == 0
+    
+    def size(self):
+        return len(self.items)
+
+class Queue:
+    def __init__(self):
+        self.items = []
+    
+    def enqueue(self, item):
+        self.items.append(item)
+    
+    def dequeue(self):
+        if not self.is_empty():
+            return self.items.pop(0)
+        return None
+    
+    def is_empty(self):
+        return len(self.items) == 0
+    
+    def size(self):
+        return len(self.items)
+    
+    def contains(self, data):
+        return data in self.items
+
+class BST:
+    def __init__(self):
+        self.root = None
+    
+    def insert(self, course):
+        self.root = self._insert_recursive(self.root, course)
+    
+    def _insert_recursive(self, node, course):
+        if not node:
+            return Node(course)
+        if course['credits'] < node.data['credits']:
+            node.left = self._insert_recursive(node.left, course)
+        else:
+            node.right = self._insert_recursive(node.right, course)
+        return node
+    
+    def inorder_traversal(self):
+        result = []
+        self._inorder_recursive(self.root, result)
+        return result
+    
+    def _inorder_recursive(self, node, result):
+        if node:
+            self._inorder_recursive(node.left, result)
+            result.append(node.data)
+            self._inorder_recursive(node.right, result)
+
+class UniversityRegistrationSystem:
+    def __init__(self):
+        self.courses = [
+            {'code': 'OS101', 'name': 'Operating System', 'credits': 4, 'time': '09:00-10:30', 'capacity': 3},
+            {'code': 'PY101', 'name': 'Python Programming', 'credits': 3, 'time': '10:30-12:00', 'capacity': 4},
+            {'code': 'DS201', 'name': 'Data Structures', 'credits': 4, 'time': '13:00-14:30', 'capacity': 3},
+            {'code': 'AM301', 'name': 'Applied Mathematics', 'credits': 3, 'time': '14:30-16:00', 'capacity': 4},
+            {'code': 'SC401', 'name': 'Scala Programming', 'credits': 3, 'time': '16:00-17:30', 'capacity': 3}
+        ]
+        self.students = {'S001': 'pass123', 'S002': 'pass456', 'S003': 'pass789'}
+        self.student_names = {'S001': 'Harshita', 'S002': 'Omkar', 'S003': 'Sumit Sir'}
+        self.enrollments = {course['code']: LinkedList() for course in self.courses}
+        self.recent_actions = Stack()
+        self.waitlists = {course['code']: Queue() for course in self.courses}
+        self.course_bst = BST()
+        for course in self.courses:
+            self.course_bst.insert(course)
+        
+        self.current_user = None
+
+    def login(self, student_id, password):
+        if student_id in self.students and self.students[student_id] == password:
+            self.current_user = student_id
+            return True
+        return False
+
+    def register_course(self, course_code):
+        course = self.search_course(course_code, silent=True)
+        
+        if not course:
+            return False, "Course not found."
+        if self.enrollments[course_code].contains(self.current_user):
+            return False, "You are already enrolled in this course."
+        if self.waitlists[course_code].contains(self.current_user):
+            return False, "You are already waitlisted for this course."
+        
+        enrolled_count = len(self.enrollments[course_code].display())
+        capacity = course['capacity']
+        
+        if enrolled_count < capacity:
+            self.enrollments[course_code].append(self.current_user)
+            self.recent_actions.push(f"Registered {self.student_names[self.current_user]} for {course_code}")
+            return True, f"Successfully registered for {course_code} - {course['name']}"
+        else:
+            self.waitlists[course_code].enqueue(self.current_user)
+            self.recent_actions.push(f"Waitlisted {self.student_names[self.current_user]} for {course_code}")
+            return True, f"Added to waitlist for {course_code} - {course['name']}"
+
+    def drop_course(self, course_code):
+        course = self.search_course(course_code, silent=True)
+        if not course:
+            return False, "Course not found."
+        if not self.enrollments[course_code].remove(self.current_user):
+            return False, "You are not enrolled in this course."
+        
+        self.recent_actions.push(f"Dropped {self.student_names[self.current_user]} from {course_code}")
+        message = f"Successfully dropped {course_code}"
+        if not self.waitlists[course_code].is_empty():
+            next_student = self.waitlists[course_code].dequeue()
+            self.enrollments[course_code].append(next_student)
+            self.recent_actions.push(f"Auto-registered {self.student_names[next_student]} for {course_code} from waitlist")
+            message += f"\nStudent {self.student_names[next_student]} has been registered from the waitlist."
+        
+        return True, message
+
+    def get_my_courses(self):
+        enrolled_courses = []
+        waitlisted_courses = []
+        
+        for course in self.courses:
+            if self.enrollments[course['code']].contains(self.current_user):
+                enrolled_courses.append(course)
+            if self.waitlists[course['code']].contains(self.current_user):
+                waitlisted_courses.append(course)
+        
+        return enrolled_courses, waitlisted_courses
+
+    def get_courses_by_time(self):
+        return sorted(self.courses, key=lambda x: x['time'])
+
+    def get_courses_by_credits(self):
+        return self.course_bst.inorder_traversal()
+
+    def search_course(self, course_code=None, silent=False):
+        for course in self.courses:
+            if course['code'] == course_code:
+                return course
+        return None
+
+    def get_recent_actions(self):
+        actions = []
+        temp_stack = Stack()
+        while not self.recent_actions.is_empty():
+            action = self.recent_actions.pop()
+            actions.append(action)
+            temp_stack.push(action)
+        while not temp_stack.is_empty():
+            self.recent_actions.push(temp_stack.pop())
+        
+        return actions
+
+    def logout(self):
+        self.current_user = None
+
+class UniversityApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("University Course Registration System")
+        self.root.geometry("1000x800")
+        self.root.configure(bg="#f0f8ff")
+        self.system = UniversityRegistrationSystem()
+        self.create_login_frame()
+        
+    def create_login_frame(self):
+        for widget in self.root.winfo_children():
+            widget.destroy()
+        
+        main_frame = tk.Frame(self.root, bg="#f0f8ff")
+        main_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
+        
+        title_frame = tk.Frame(main_frame, bg="#f0f8ff")
+        title_frame.pack(pady=(50, 30))
+        
+        title_label = tk.Label(title_frame, text="University Course Registration System", 
+                              font=("Arial", 20, "bold"), bg="#f0f8ff", fg="#2c3e50")
+        title_label.pack()
+        
+        login_frame = tk.Frame(main_frame, bg="#f0f8ff", relief=tk.RAISED, bd=2, padx=20, pady=20)
+        login_frame.pack(pady=20)
+        
+        tk.Label(login_frame, text="Student ID:", font=("Arial", 12, "bold"), 
+                bg="#f0f8ff", fg="#2c3e50").grid(row=0, column=0, padx=10, pady=15, sticky="e")
+        self.student_id_entry = tk.Entry(login_frame, font=("Arial", 12), width=20, bd=2, relief=tk.SUNKEN)
+        self.student_id_entry.grid(row=0, column=1, padx=10, pady=15)
+
+        tk.Label(login_frame, text="Password:", font=("Arial", 12, "bold"), 
+                bg="#f0f8ff", fg="#2c3e50").grid(row=1, column=0, padx=10, pady=15, sticky="e")
+        self.password_entry = tk.Entry(login_frame, show="*", font=("Arial", 12), width=20, bd=2, relief=tk.SUNKEN)
+        self.password_entry.grid(row=1, column=1, padx=10, pady=15)
+
+        button_frame = tk.Frame(login_frame, bg="#f0f8ff")
+        button_frame.grid(row=2, column=0, columnspan=2, pady=20)
+        
+        login_button = tk.Button(button_frame, text="Login", command=self.handle_login, 
+                                font=("Arial", 12, "bold"), bg="#3498db", fg="white", 
+                                width=12, height=1, bd=0, cursor="hand2")
+        login_button.pack(pady=10)
+        login_button.bind("<Enter>", lambda e: login_button.config(bg="#2980b9"))
+        login_button.bind("<Leave>", lambda e: login_button.config(bg="#3498db"))
+
+        cred_frame = tk.Frame(main_frame, bg="#f0f8ff")
+        cred_frame.pack(pady=10)
+        
+        cred_label = tk.Label(cred_frame, text="Test IDs: S001(pass123), S002(pass456), S003(pass789)", 
+                             font=("Arial", 10), bg="#f0f8ff", fg="#7f8c8d")
+        cred_label.pack()
+        
+    def handle_login(self):
+        student_id = self.student_id_entry.get()
+        password = self.password_entry.get()
+        
+        if self.system.login(student_id, password):
+            self.create_main_frame()
+        else:
+            messagebox.showerror("Login Failed", "Invalid credentials. Please try again.")
+    
+    def create_main_frame(self):
+        for widget in self.root.winfo_children():
+            widget.destroy()
+        
+        main_frame = tk.Frame(self.root, bg="#f0f8ff")
+        main_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
+        
+        header_frame = tk.Frame(main_frame, bg="#2c3e50")
+        header_frame.pack(fill=tk.X, pady=(0, 20))
+        
+        welcome_label = tk.Label(header_frame, 
+                                text=f"Welcome, {self.system.student_names[self.system.current_user]}!",
+                                font=("Arial", 16, "bold"), bg="#2c3e50", fg="white", pady=10)
+        welcome_label.pack()
+        
+        content_frame = tk.Frame(main_frame, bg="#f0f8ff")
+        content_frame.pack(fill=tk.BOTH, expand=True)
+        
+        left_frame = tk.Frame(content_frame, bg="#f0f8ff")
+        left_frame.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 10))
+        
+        button_frame = tk.Frame(left_frame, bg="#f0f8ff")
+        button_frame.pack(pady=10)
+        
+        buttons = [
+            ("View All Courses", self.view_all_courses, "#e74c3c"),
+            ("Register for a Course", self.register_course, "#3498db"),
+            ("Drop a Course", self.drop_course, "#e67e22"),
+            ("View My Courses", self.view_my_courses, "#2ecc71"),
+            ("View Courses by Time", self.view_courses_by_time, "#9b59b6"),
+            ("View Courses by Credits", self.view_courses_by_credits, "#1abc9c"),
+            ("Search for a Course", self.search_course, "#f39c12"),
+            ("View Recent Actions", self.view_recent_actions, "#34495e"),
+            ("View Waitlisted Courses", self.view_waitlists, "#16a085"),
+            ("Logout", self.logout, "#95a5a6")
+        ]
+        
+        for i, (text, command, color) in enumerate(buttons):
+            btn = tk.Button(button_frame, text=text, command=command, 
+                           font=("Arial", 10, "bold"), bg=color, fg="white", 
+                           width=20, height=2, relief=tk.FLAT, bd=0, cursor="hand2",
+                           wraplength=150)
+            btn.grid(row=i, column=0, padx=5, pady=5, sticky="ew")
+            btn.bind("<Enter>", lambda e, b=btn: b.config(bg=self.darken_color(b.cget("bg"))))
+            btn.bind("<Leave>", lambda e, b=btn, c=color: b.config(bg=c))
+        
+        right_frame = tk.Frame(content_frame, bg="#f0f8ff")
+        right_frame.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
+        
+        content_header = tk.Frame(right_frame, bg="#ecf0f1")
+        content_header.pack(fill=tk.X)
+        
+        self.content_title = tk.Label(content_header, text="University Course Registration System", 
+                                    font=("Arial", 14, "bold"), bg="#ecf0f1", fg="#2c3e50", pady=10)
+        self.content_title.pack()
+        
+        self.content_area = scrolledtext.ScrolledText(right_frame, wrap=tk.WORD, 
+                                                     font=("Consolas", 10), bg="white", fg="#2c3e50",
+                                                     padx=10, pady=10)
+        self.content_area.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
+        
+        self.message_label = tk.Label(right_frame, text="", font=("Arial", 10), 
+                                     bg="#f0f8ff", fg="#e74c3c", pady=5)
+        self.message_label.pack(fill=tk.X)
+    
+    def darken_color(self, color):
+        colors = {
+            "#e74c3c": "#c0392b",
+            "#3498db": "#2980b9",
+            "#e67e22": "#d35400",
+            "#2ecc71": "#27ae60",
+            "#9b59b6": "#8e44ad",
+            "#1abc9c": "#16a085",
+            "#f39c12": "#e67e22",
+            "#34495e": "#2c3e50",
+            "#16a085": "#1abc9c",
+            "#95a5a6": "#7f8c8d"
+        }
+        return colors.get(color, color)
+    
+    def show_message(self, message, is_error=False):
+        color = "#e74c3c" if is_error else "#27ae60"
+        self.message_label.config(text=message, fg=color)
+        self.root.after(5000, lambda: self.message_label.config(text=""))
+    
+    def format_content(self, title, headers, data):
+        content = f"{title}\n"
+        content += "=" * 80 + "\n"
+        content += headers + "\n"
+        content += "-" * 80 + "\n"
+        
+        for row in data:
+            content += row + "\n"
+        
+        return content
+    
+    def view_all_courses(self):
+        self.content_title.config(text="All Courses")
+        headers = f"{'Code':<10} {'Name':<20} {'Credits':<8} {'Time':<12} {'Enrolled':<8} {'Capacity':<8} {'Status':<10}"
+        data = []
+        
+        for course in self.system.courses:
+            enrolled_count = len(self.system.enrollments[course['code']].display())
+            capacity = course['capacity']
+            status = "Open" if enrolled_count < capacity else "Full"
+            data.append(f"{course['code']:<10} {course['name']:<20} {course['credits']:<8} {course['time']:<12} {enrolled_count:<8} {capacity:<8} {status:<10}")
+        
+        content = self.format_content("ALL COURSES", headers, data)
+        self.content_area.delete(1.0, tk.END)
+        self.content_area.insert(1.0, content)
+    
+    def register_course(self):
+        self.content_title.config(text="Register for a Course")
+        reg_window = tk.Toplevel(self.root)
+        reg_window.title("Register for a Course")
+        reg_window.geometry("700x500")
+        reg_window.configure(bg="#f0f8ff")
+        reg_window.grab_set()
+        
+        header_frame = tk.Frame(reg_window, bg="#3498db")
+        header_frame.pack(fill=tk.X)
+        
+        tk.Label(header_frame, text="Select a course to register:", 
+                font=("Arial", 14, "bold"), bg="#3498db", fg="white", pady=10).pack()
+        
+        tree_frame = tk.Frame(reg_window)
+        tree_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
+        
+        columns = ("Code", "Name", "Credits", "Time", "Status")
+        tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=12)
+        
+        style = ttk.Style()
+        style.configure("Treeview.Heading", font=("Arial", 10, "bold"))
+        style.configure("Treeview", font=("Arial", 10), rowheight=25)
+        
+        tree.heading("Code", text="Code")
+        tree.heading("Name", text="Name")
+        tree.heading("Credits", text="Credits")
+        tree.heading("Time", text="Time")
+        tree.heading("Status", text="Status")
+        
+        tree.column("Code", width=80, anchor=tk.CENTER)
+        tree.column("Name", width=180, anchor=tk.W)
+        tree.column("Credits", width=80, anchor=tk.CENTER)
+        tree.column("Time", width=120, anchor=tk.CENTER)
+        tree.column("Status", width=100, anchor=tk.CENTER)
+        
+        scrollbar = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=tree.yview)
+        tree.configure(yscroll=scrollbar.set)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        
+        for course in self.system.courses:
+            enrolled_count = len(self.system.enrollments[course['code']].display())
+            status = "Open" if enrolled_count < course['capacity'] else "Full"
+            is_enrolled = self.system.enrollments[course['code']].contains(self.system.current_user)
+            is_waitlisted = self.system.waitlists[course['code']].contains(self.system.current_user)
+            
+            if is_enrolled:
+                status = "Enrolled"
+            elif is_waitlisted:
+                status = "Waitlisted"
+                
+            tree.insert("", tk.END, values=(
+                course['code'], 
+                course['name'], 
+                course['credits'], 
+                course['time'], 
+                status
+            ))
+        
+        def on_register():
+            selected_item = tree.focus()
+            if not selected_item:
+                messagebox.showwarning("No Selection", "Please select a course to register.")
+                return
+                
+            course_code = tree.item(selected_item)['values'][0]
+            success, message = self.system.register_course(course_code)
+            
+            if success:
+                messagebox.showinfo("Success", message)
+                reg_window.destroy()
+                self.show_message(message)
+                self.view_all_courses()
+            else:
+                messagebox.showerror("Error", message)
+        
+        button_frame = tk.Frame(reg_window, bg="#f0f8ff")
+        button_frame.pack(pady=10)
+        
+        register_btn = tk.Button(button_frame, text="Register", command=on_register,
+                                font=("Arial", 12, "bold"), bg="#3498db", fg="white",
+                                width=12, height=1, bd=0, cursor="hand2")
+        register_btn.pack(pady=10)
+        register_btn.bind("<Enter>", lambda e: register_btn.config(bg="#2980b9"))
+        register_btn.bind("<Leave>", lambda e: register_btn.config(bg="#3498db"))
+    
+    def drop_course(self):
+        self.content_title.config(text="Drop a Course")
+        enrolled_courses, _ = self.system.get_my_courses()
+        
+        if not enrolled_courses:
+            messagebox.showinfo("No Courses", "You are not enrolled in any courses.")
+            return
+        
+        drop_window = tk.Toplevel(self.root)
+        drop_window.title("Drop a Course")
+        drop_window.geometry("600x400")
+        drop_window.configure(bg="#f0f8ff")
+        drop_window.grab_set()
+        
+        header_frame = tk.Frame(drop_window, bg="#e67e22")
+        header_frame.pack(fill=tk.X)
+        
+        tk.Label(header_frame, text="Select a course to drop:", 
+                font=("Arial", 14, "bold"), bg="#e67e22", fg="white", pady=10).pack()
+        
+        list_frame = tk.Frame(drop_window)
+        list_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
+        
+        listbox = tk.Listbox(list_frame, font=("Arial", 12), bg="white", fg="#2c3e50",
+                            selectbackground="#3498db", selectforeground="white")
+        listbox.pack(fill=tk.BOTH, expand=True)
+        
+        scrollbar = tk.Scrollbar(listbox)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        listbox.config(yscrollcommand=scrollbar.set)
+        scrollbar.config(command=listbox.yview)
+        
+        for course in enrolled_courses:
+            listbox.insert(tk.END, f"{course['code']} - {course['name']} ({course['time']})")
+        
+        def on_drop():
+            selected_index = listbox.curselection()
+            if not selected_index:
+                messagebox.showwarning("No Selection", "Please select a course to drop.")
+                return
+                
+            selected_course = enrolled_courses[selected_index[0]]
+            success, message = self.system.drop_course(selected_course['code'])
+            
+            if success:
+                messagebox.showinfo("Success", message)
+                drop_window.destroy()
+                self.show_message(message)
+                self.view_my_courses()
+            else:
+                messagebox.showerror("Error", message)
+        
+        button_frame = tk.Frame(drop_window, bg="#f0f8ff")
+        button_frame.pack(pady=10)
+        
+        drop_btn = tk.Button(button_frame, text="Drop Course", command=on_drop,
+                            font=("Arial", 12, "bold"), bg="#e67e22", fg="white",
+                            width=12, height=1, bd=0, cursor="hand2")
+        drop_btn.pack(pady=10)
+        drop_btn.bind("<Enter>", lambda e: drop_btn.config(bg="#d35400"))
+        drop_btn.bind("<Leave>", lambda e: drop_btn.config(bg="#e67e22"))
+    
+    def view_my_courses(self):
+        self.content_title.config(text="My Courses")
+        enrolled_courses, waitlisted_courses = self.system.get_my_courses()
+        
+        content = "MY COURSES\n"
+        content += "=" * 80 + "\n"
+        
+        if enrolled_courses:
+            content += "ENROLLED COURSES:\n"
+            content += f"{'Code':<10} {'Name':<20} {'Credits':<8} {'Time':<12}\n"
+            content += "-" * 50 + "\n"
+            for course in enrolled_courses:
+                content += f"{course['code']:<10} {course['name']:<20} {course['credits']:<8} {course['time']:<12}\n"
+        else:
+            content += "You are not enrolled in any courses.\n"
+        
+        if waitlisted_courses:
+            content += "\nWAITLISTED COURSES:\n"
+            content += f"{'Code':<10} {'Name':<20} {'Credits':<8} {'Time':<12} {'Position':<10}\n"
+            content += "-" * 60 + "\n"
+            for course in waitlisted_courses:
+                position = self.system.waitlists[course['code']].items.index(self.system.current_user) + 1
+                content += f"{course['code']:<10} {course['name']:<20} {course['credits']:<8} {course['time']:<12} {position:<10}\n"
+        
+        self.content_area.delete(1.0, tk.END)
+        self.content_area.insert(1.0, content)
+    
+    def view_courses_by_time(self):
+        self.content_title.config(text="Courses by Time")
+        courses = self.system.get_courses_by_time()
+        
+        headers = f"{'Code':<10} {'Name':<20} {'Credits':<8} {'Time':<12} {'Enrolled':<8} {'Capacity':<8}"
+        data = []
+        
+        for course in courses:
+            enrolled_count = len(self.system.enrollments[course['code']].display())
+            data.append(f"{course['code']:<10} {course['name']:<20} {course['credits']:<8} {course['time']:<12} {enrolled_count:<8} {course['capacity']:<8}")
+        
+        content = self.format_content("COURSES BY TIME", headers, data)
+        self.content_area.delete(1.0, tk.END)
+        self.content_area.insert(1.0, content)
+    
+    def view_courses_by_credits(self):
+        self.content_title.config(text="Courses by Credits")
+        courses = self.system.get_courses_by_credits()
+        
+        headers = f"{'Code':<10} {'Name':<20} {'Credits':<8} {'Time':<12} {'Enrolled':<8} {'Capacity':<8}"
+        data = []
+        
+        for course in courses:
+            enrolled_count = len(self.system.enrollments[course['code']].display())
+            data.append(f"{course['code']:<10} {course['name']:<20} {course['credits']:<8} {course['time']:<12} {enrolled_count:<8} {course['capacity']:<8}")
+        
+        content = self.format_content("COURSES BY CREDITS", headers, data)
+        self.content_area.delete(1.0, tk.END)
+        self.content_area.insert(1.0, content)
+    
+    def search_course(self):
+        self.content_title.config(text="Search Course")
+        search_window = tk.Toplevel(self.root)
+        search_window.title("Search for a Course")
+        search_window.geometry("500x250")
+        search_window.configure(bg="#f0f8ff")
+        search_window.grab_set()
+        
+        header_frame = tk.Frame(search_window, bg="#f39c12")
+        header_frame.pack(fill=tk.X)
+        
+        tk.Label(header_frame, text="Enter course code:", 
+                font=("Arial", 14, "bold"), bg="#f39c12", fg="white", pady=10).pack()
+        
+        input_frame = tk.Frame(search_window, bg="#f0f8ff")
+        input_frame.pack(pady=30)
+        
+        tk.Label(input_frame, text="Course Code:", font=("Arial", 12), 
+                bg="#f0f8ff", fg="#2c3e50").grid(row=0, column=0, padx=10, pady=10, sticky="e")
+        
+        course_code_entry = tk.Entry(input_frame, font=("Arial", 12), width=15, bd=2, relief=tk.SUNKEN)
+        course_code_entry.grid(row=0, column=1, padx=10, pady=10)
+        course_code_entry.focus()
+        
+        def on_search():
+            course_code = course_code_entry.get().upper()
+            course = self.system.search_course(course_code)
+            
+            if not course:
+                messagebox.showerror("Error", "Course not found.")
+                return
+            
+            enrolled_count = len(self.system.enrollments[course_code].display())
+            status = "Open" if enrolled_count < course['capacity'] else "Full"
+            
+            details = f"Course Details:\n\n"
+            details += f"Code: {course['code']}\n"
+            details += f"Name: {course['name']}\n"
+            details += f"Credits: {course['credits']}\n"
+            details += f"Time: {course['time']}\n"
+            details += f"Enrolled: {enrolled_count}/{course['capacity']}\n"
+            details += f"Status: {status}\n"
+            
+            students = self.system.enrollments[course_code].display()
+            if students:
+                details += f"\nEnrolled Students ({len(students)}):\n"
+                for student in students:
+                    details += f"  - {self.system.student_names[student]} ({student})\n"
+            else:
+                details += "\nNo students enrolled yet.\n"
+            
+            waitlist_size = self.system.waitlists[course_code].size()
+            if waitlist_size > 0:
+                details += f"\nWaitlist: {waitlist_size} student(s)\n"
+            else:
+                details += "\nWaitlist: Empty\n"
+            
+            search_window.destroy()
+            
+            result_window = tk.Toplevel(self.root)
+            result_window.title("Course Details")
+            result_window.geometry("500x600")
+            result_window.configure(bg="#f0f8ff")
+            
+            text_area = scrolledtext.ScrolledText(result_window, wrap=tk.WORD, font=("Arial", 11), 
+                                                bg="white", fg="#2c3e50", padx=10, pady=10)
+            text_area.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
+            text_area.insert(1.0, details)
+            text_area.config(state=tk.DISABLED)
+        
+        button_frame = tk.Frame(search_window, bg="#f0f8ff")
+        button_frame.pack(pady=20)
+        
+        search_btn = tk.Button(button_frame, text="Search", command=on_search,
+                              font=("Arial", 12, "bold"), bg="#f39c12", fg="white",
+                              width=12, height=1, bd=0, cursor="hand2")
+        search_btn.pack(pady=10)
+        search_btn.bind("<Enter>", lambda e: search_btn.config(bg="#e67e22"))
+        search_btn.bind("<Leave>", lambda e: search_btn.config(bg="#f39c12"))
+    
+    def view_recent_actions(self):
+        self.content_title.config(text="Recent Actions")
+        actions = self.system.get_recent_actions()
+        
+        content = "RECENT ACTIONS\n"
+        content += "=" * 80 + "\n"
+        
+        if actions:
+            for i, action in enumerate(reversed(actions), 1):
+                content += f"{i}. {action}\n"
+        else:
+            content += "No recent actions.\n"
+        
+        self.content_area.delete(1.0, tk.END)
+        self.content_area.insert(1.0, content)
+    
+    def view_waitlists(self):
+        self.content_title.config(text="Waitlisted Courses")
+        _, waitlisted_courses = self.system.get_my_courses()
+        
+        content = "MY WAITLISTED COURSES\n"
+        content += "=" * 80 + "\n"
+        
+        if waitlisted_courses:
+            content += "You are waitlisted for the following courses:\n"
+            content += f"{'Code':<10} {'Name':<20} {'Position':<10}\n"
+            content += "-" * 40 + "\n"
+            
+            for course in waitlisted_courses:
+                position = self.system.waitlists[course['code']].items.index(self.system.current_user) + 1
+                content += f"{course['code']:<10} {course['name']:<20} {position:<10}\n"
+        else:
+            content += "You are not waitlisted for any courses.\n"
+        
+        self.content_area.delete(1.0, tk.END)
+        self.content_area.insert(1.0, content)
+    
+    def logout(self):
+        self.system.logout()
+        self.create_login_frame()
+        self.show_message("You have been logged out.")
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = UniversityApp(root)
+    root.mainloop()
+
